@@ -14,8 +14,11 @@ All configuration can be done via environment variables. Copy `.env.example` to 
 | `OPENCLAW_TIMEOUT_MS`    | Request timeout in milliseconds. For async (streamed) tasks this is an **idle** timeout — it resets on every received chunk, so long-running gateway work is only aborted when the stream goes silent. | `120000` (2 min)         |
 | `OPENCLAW_MODEL`         | Model name for chat completions         | `openclaw`               |
 | `OPENCLAW_TASK_CONCURRENCY` | How many async tasks run in parallel (1–20) | `3`                  |
+| `OPENCLAW_SESSION_PREFIX` | Give each client conversation its own session (see below) | (none)        |
 
 `OPENCLAW_AGENT_ID` is sent as the `x-openclaw-agent-id` header. When unset, the gateway uses its default agent.
+
+`OPENCLAW_SESSION_PREFIX` (or `--session-prefix`) keeps context per client conversation. Without it, a chat call without `session_id` starts a new, empty session. With it, such a call goes to `<prefix>:<hash>`, where the hash comes from the conversation id the client sends in `_meta["openai/session"]` (ChatGPT does). A call without that id goes to `<prefix>`. A `session_id` in the call always wins. Example: `OPENCLAW_SESSION_PREFIX=agent:main:chatgpt`.
 
 > **Note:** An unrecognized `OPENCLAW_AGENT_ID` is rejected by the gateway with `400 Bad Request` (`"Unknown agent '<id>'."`) — it does **not** silently fall back to the default agent. A typo will surface as a loud error, not a silent misroute.
 

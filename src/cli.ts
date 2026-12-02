@@ -7,6 +7,7 @@ export interface CliArgs {
   openclawUrl: string;
   gatewayToken: string | undefined;
   agentId: string | undefined;
+  sessionPrefix: string | undefined;
   model: string;
   transport: 'stdio' | 'http' | 'sse';
   port: number;
@@ -55,6 +56,12 @@ export function parseArguments(version: string): CliArgs {
       type: 'string',
       description: 'Agent ID for OpenClaw agent routing (e.g. "main")',
       default: process.env.OPENCLAW_AGENT_ID || undefined,
+    })
+    .option('session-prefix', {
+      type: 'string',
+      description:
+        'Give each client conversation its own OpenClaw session, <prefix>:<hash> (e.g. "agent:main:chatgpt"). Applies to chat calls without a session_id.',
+      default: process.env.OPENCLAW_SESSION_PREFIX || undefined,
     })
     .option('model', {
       alias: 'm',
@@ -198,6 +205,7 @@ export function parseArguments(version: string): CliArgs {
     openclawUrl: argv['openclaw-url'] as string,
     gatewayToken: argv['gateway-token'] as string | undefined,
     agentId: argv['agent-id'] as string | undefined,
+    sessionPrefix: argv['session-prefix'] as string | undefined,
     model: argv.model as string,
     transport: argv.transport as 'stdio' | 'http' | 'sse',
     port: argv.port,

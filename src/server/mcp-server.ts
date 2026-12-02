@@ -18,11 +18,14 @@ import { SERVER_ICON_SVG_BASE64 } from '../config/constants.js';
 import { log, logError } from '../utils/logger.js';
 import type { ToolResponse } from '../utils/response-helpers.js';
 import * as tools from '../mcp/tools/index.js';
+import { withConversationSession } from './conversation-session.js';
 
 export interface ToolRegistrationDeps {
   registry: InstanceRegistry;
   serverName: string;
   serverVersion: string;
+  /** Route chat calls without a session_id to one session per client conversation. */
+  sessionPrefix?: string;
 }
 
 export interface McpServerOptions {
@@ -106,7 +109,13 @@ export function createMcpServer(
     async (args: unknown, ctx: ServerContext): Promise<ToolResponse> => {
       log(`Executing tool: ${name}`);
       try {
-        return await handler(args ?? {}, resolveTaskOwner(ctx.http?.authInfo, authRequired));
+        const input = withConversationSession(
+          name,
+          args ?? {},
+          deps.sessionPrefix,
+          ctx.mcpReq._meta as Record<string, unknown> | undefined
+        );
+        return await handler(input, resolveTaskOwner(ctx.http?.authInfo, authRequired));
       } catch (error) {
         logError(`Error executing tool ${name}`, error);
         throw error;
@@ -128,7 +137,12 @@ export function createMcpServer(
       description: 'Send a message to OpenClaw and get a response',
       inputSchema: z.object({
         message: z.string().describe('The message to send to OpenClaw'),
-        session_id: z.string().optional().describe('Optional session ID for conversation context'),
+        session_id: z
+          .string()
+          .optional()
+          .describe(
+            'Optional session ID for conversation context. Omit it to keep the current conversation when the server sets a session prefix.'
+          ),
         instance: instanceField,
       }),
     },
@@ -165,7 +179,12 @@ export function createMcpServer(
         'Send a message to OpenClaw asynchronously. Returns a task_id immediately that can be polled for results. Use this for potentially long-running conversations.',
       inputSchema: z.object({
         message: z.string().describe('The message to send to OpenClaw'),
-        session_id: z.string().optional().describe('Optional session ID for conversation context'),
+        session_id: z
+          .string()
+          .optional()
+          .describe(
+            'Optional session ID for conversation context. Omit it to keep the current conversation when the server sets a session prefix.'
+          ),
         priority: z
           .number()
           .int()

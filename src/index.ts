@@ -35,6 +35,7 @@ const deps: ToolRegistrationDeps = {
   registry,
   serverName: SERVER_NAME,
   serverVersion: SERVER_VERSION,
+  sessionPrefix: args.sessionPrefix?.trim() || undefined,
 };
 
 async function main() {
@@ -42,6 +43,9 @@ async function main() {
   log(`Model: ${args.model}`);
   log(`Transport: ${args.transport}`);
   log(`Request timeout: ${args.timeout}ms`);
+  if (deps.sessionPrefix) {
+    log(`Session prefix: ${deps.sessionPrefix}`);
+  }
   if (args.debug) {
     log('Debug logging: enabled');
   }
