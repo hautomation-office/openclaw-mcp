@@ -1,0 +1,89 @@
+# Keeps this fork on top of upstream (freema/openclaw-mcp).
+# - main: an exact copy of upstream main. Never commit to it.
+# - chatgpt-bridge: main plus our commits. The default branch.
+# Weekly: rebase chatgpt-bridge on upstream main, check, then push both branches.
+# On failure nothing is pushed, and an issue is opened.
+name: Sync with upstream
+
+on:
+  schedule:
+    - cron: '0 4 * * 1' # Mondays 04:00 UTC
+  workflow_dispatch:
+  push:
+    branches: [chatgpt-bridge]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout chatgpt-bridge
+        uses: actions/checkout@v5
+        with:
+          ref: chatgpt-bridge
+          fetch-depth: 0
+          # A push that changes upstream workflow files needs a token with the
+          # Workflows permission. GITHUB_TOKEN cannot get it. See deploy/README.md.
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+
+      - name: Rebase on upstream main
+        id: rebase
+        if: github.event_name != 'push'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add upstream https://github.com/freema/openclaw-mcp.git
+          git fetch --quiet upstream main
+          echo "before=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already on top of upstream $(git rev-parse --short upstream/main)."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git rebase upstream/main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        if: github.event_name == 'push' || steps.rebase.outputs.changed == 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Check
+        if: github.event_name == 'push' || steps.rebase.outputs.changed == 'true'
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm run format:check
+          npm run typecheck
+          npm run test:run
+          npm run build
+
+      - name: Push main and chatgpt-bridge
+        if: steps.rebase.outputs.changed == 'true'
+        run: |
+          git push origin refs/remotes/upstream/main:refs/heads/main
+          git push --force-with-lease=chatgpt-bridge:${{ steps.rebase.outputs.before }} origin HEAD:chatgpt-bridge
+
+      - name: Open an issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title='Upstream sync failed'
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')
+          body="Run: $RUN_URL. Nothing was pushed. Fix it by hand: see deploy/README.md."
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

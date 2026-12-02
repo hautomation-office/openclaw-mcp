@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly update of openclaw-mcp (chatgpt-bridge)
+
+[Timer]
+# One day after the GitHub sync (Mondays 04:00 UTC).
+OnCalendar=Tue 06:00
+RandomizedDelaySec=30m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

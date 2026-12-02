@@ -1,0 +1,15 @@
+[Unit]
+Description=ChatGPT bridge to OpenClaw (OpenAI tunnel-client + openclaw-mcp)
+Documentation=https://github.com/hautomation-office/openclaw-mcp/blob/chatgpt-bridge/deploy/README.md
+After=network-online.target openclaw-gateway.service
+
+[Service]
+Type=simple
+ExecStart=%h/.local/opt/tunnel-client/tunnel-client run --profile openclaw-jen
+Restart=on-failure
+RestartSec=15
+StandardOutput=append:%h/.local/state/chatgpt-bridge/tunnel-client.log
+StandardError=append:%h/.local/state/chatgpt-bridge/tunnel-client.log
+
+[Install]
+WantedBy=default.target
