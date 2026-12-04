@@ -112,6 +112,13 @@ export class InstanceRegistry {
   }
 
   /**
+   * Agent id of an instance (default when name is undefined). Undefined for an unknown name.
+   */
+  agentIdOf(name?: string): string | undefined {
+    return this.instances.get(name ?? this.defaultName)?.config.agentId;
+  }
+
+  /**
    * List instance names.
    */
   listNames(): string[] {

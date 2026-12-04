@@ -12,6 +12,7 @@ import {
   type HttpServerConfig,
 } from './server/http.js';
 import { resolveHttpAuth } from './server/http-auth.js';
+import { AGENT_PLACEHOLDER } from './server/conversation-session.js';
 
 // Parse CLI arguments
 const args = parseArguments(SERVER_VERSION);
@@ -29,6 +30,23 @@ args.model = trimmedModel;
 
 // Create instance registry (single or multi-instance)
 const registry = new InstanceRegistry(args.instances, args.model);
+
+// A per-agent prefix needs an agent on every instance; a model like openclaw/<agent> would pin one agent.
+if (args.sessionPrefix?.includes(AGENT_PLACEHOLDER)) {
+  const missing = registry.listNames().filter((name) => !registry.agentIdOf(name));
+  if (missing.length > 0) {
+    logError(
+      `OPENCLAW_SESSION_PREFIX uses ${AGENT_PLACEHOLDER}; set agentId on: ${missing.join(', ')}`
+    );
+    process.exit(1);
+  }
+  if (args.model !== 'openclaw') {
+    logError(
+      `OPENCLAW_SESSION_PREFIX uses ${AGENT_PLACEHOLDER}; OPENCLAW_MODEL must be "openclaw"`
+    );
+    process.exit(1);
+  }
+}
 
 // Shared dependencies for tool registration
 const deps: ToolRegistrationDeps = {

@@ -25,6 +25,16 @@ describe('InstanceRegistry', () => {
     expect(resolved.name).toBe('staging');
   });
 
+  it('returns the agent id of an instance', () => {
+    const registry = new InstanceRegistry([
+      { name: 'moss', url: 'http://gw:18789', agentId: 'moss', default: true },
+      { name: 'pam', url: 'http://gw:18789', agentId: 'main' },
+    ]);
+    expect(registry.agentIdOf()).toBe('moss');
+    expect(registry.agentIdOf('pam')).toBe('main');
+    expect(registry.agentIdOf('nope')).toBeUndefined();
+  });
+
   it('throws on unknown instance name', () => {
     const registry = new InstanceRegistry(configs);
     expect(() => registry.resolve('nonexistent')).toThrow('Unknown instance "nonexistent"');

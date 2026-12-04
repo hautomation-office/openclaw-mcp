@@ -18,7 +18,7 @@ import { SERVER_ICON_SVG_BASE64 } from '../config/constants.js';
 import { log, logError } from '../utils/logger.js';
 import type { ToolResponse } from '../utils/response-helpers.js';
 import * as tools from '../mcp/tools/index.js';
-import { withConversationSession } from './conversation-session.js';
+import { sessionPrefixFor, withConversationSession } from './conversation-session.js';
 
 export interface ToolRegistrationDeps {
   registry: InstanceRegistry;
@@ -109,10 +109,14 @@ export function createMcpServer(
     async (args: unknown, ctx: ServerContext): Promise<ToolResponse> => {
       log(`Executing tool: ${name}`);
       try {
+        const instance = (args as { instance?: unknown } | undefined)?.instance;
         const input = withConversationSession(
           name,
           args ?? {},
-          deps.sessionPrefix,
+          sessionPrefixFor(
+            deps.sessionPrefix,
+            registry.agentIdOf(typeof instance === 'string' ? instance : undefined)
+          ),
           ctx.mcpReq._meta as Record<string, unknown> | undefined
         );
         return await handler(input, resolveTaskOwner(ctx.http?.authInfo, authRequired));

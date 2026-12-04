@@ -1,7 +1,7 @@
 # ChatGPT bridge: this fork and how it stays current
 
-This fork of [freema/openclaw-mcp](https://github.com/freema/openclaw-mcp) lets ChatGPT talk to an OpenClaw
-agent. Each ChatGPT chat gets its own OpenClaw session (`OPENCLAW_SESSION_PREFIX`, see
+This fork of [freema/openclaw-mcp](https://github.com/freema/openclaw-mcp) lets ChatGPT talk to OpenClaw
+agents: one agent, or several through one server. Each ChatGPT chat gets its own OpenClaw session (`OPENCLAW_SESSION_PREFIX`, see
 [configuration](../docs/configuration.md)).
 
 ## Branches
@@ -47,8 +47,14 @@ git push --force-with-lease origin chatgpt-bridge
 2. Check out the deploy copy as a worktree of a clone of this repo:
    `git worktree add --detach ~/.local/opt/openclaw-mcp origin/chatgpt-bridge`.
 3. Build it once: `cd ~/.local/opt/openclaw-mcp && npm ci && npm run build`.
-4. `run-mcp.sh` sets `OPENCLAW_URL`, `OPENCLAW_GATEWAY_TOKEN` (read from a mode 600 file), `OPENCLAW_AGENT_ID`,
-   `OPENCLAW_MODEL`, `OPENCLAW_SESSION_PREFIX`. Then it runs `node ~/.local/opt/openclaw-mcp/dist/index.js --transport stdio`.
+4. `run-mcp.sh` sets the environment, then runs `node ~/.local/opt/openclaw-mcp/dist/index.js --transport stdio`.
+   Read the Gateway token from a mode 600 file. Never put it on the command line.
+   - One agent: `OPENCLAW_URL`, `OPENCLAW_GATEWAY_TOKEN`, `OPENCLAW_AGENT_ID`,
+     `OPENCLAW_SESSION_PREFIX=agent:<agentId>:chatgpt`.
+   - Several agents: `OPENCLAW_INSTANCES` with one instance per agent, all on the same Gateway, each with its own
+     `name` and `agentId`, and `OPENCLAW_SESSION_PREFIX='agent:{agent}:chatgpt'`. Leave `OPENCLAW_MODEL` unset.
+     ChatGPT picks the agent with the tools' `instance` parameter. Example:
+     `OPENCLAW_INSTANCES='[{"name":"pam","url":"http://127.0.0.1:18789","token":"'"$TOKEN"'","agentId":"main","default":true},{"name":"moss","url":"http://127.0.0.1:18789","token":"'"$TOKEN"'","agentId":"moss"}]'`
 5. Copy `deploy/systemd/*` to `~/.config/systemd/user/`. Then run
    `systemctl --user daemon-reload && systemctl --user enable --now chatgpt-bridge.service openclaw-mcp-update.timer`.
 6. On the OpenClaw Gateway, set `gateway.http.endpoints.chatCompletions.enabled` to `true`.

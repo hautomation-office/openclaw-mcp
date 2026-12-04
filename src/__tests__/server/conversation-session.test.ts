@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import {
   OPENAI_SESSION_META_KEY,
   conversationSessionId,
+  sessionPrefixFor,
   withConversationSession,
 } from '../../server/conversation-session.js';
 
@@ -63,5 +64,21 @@ describe('withConversationSession', () => {
   it('leaves invalid input to the tool validation', () => {
     expect(withConversationSession('openclaw_chat', 'text', PREFIX, meta)).toBe('text');
     expect(withConversationSession('openclaw_chat', null, PREFIX, meta)).toBe(null);
+  });
+});
+
+describe('sessionPrefixFor', () => {
+  it('puts the agent id in place of {agent}', () => {
+    expect(sessionPrefixFor('agent:{agent}:chatgpt', 'moss')).toBe('agent:moss:chatgpt');
+  });
+
+  it('keeps a prefix without {agent}', () => {
+    expect(sessionPrefixFor(PREFIX, 'moss')).toBe(PREFIX);
+    expect(sessionPrefixFor(PREFIX, undefined)).toBe(PREFIX);
+    expect(sessionPrefixFor(undefined, 'moss')).toBeUndefined();
+  });
+
+  it('gives no prefix when {agent} has no agent id', () => {
+    expect(sessionPrefixFor('agent:{agent}:chatgpt', undefined)).toBeUndefined();
   });
 });
